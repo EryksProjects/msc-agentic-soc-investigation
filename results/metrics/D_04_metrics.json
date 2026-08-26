@@ -1,0 +1,61 @@
+{
+  "dataset": "D_04.json",
+  "runtime_seconds": 83.58949720894452,
+  "token_totals": {
+    "input_tokens": 185075,
+    "output_tokens": 6700,
+    "total_tokens": 191775
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.23134375,
+    "output_cost_usd": 0.067,
+    "total_cost_usd": 0.29834375
+  },
+  "completed_tool_order": [
+    "find_process_events",
+    "find_command_lines",
+    "find_network_events",
+    "find_service_task_events",
+    "find_powershell_events",
+    "find_registry_events",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No account-discovery commands or events were provided."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "C:\\Users\\pedro\\Downloads\\payload.exe executed and spawned C:\\Windows\\system32\\cmd.exe."
+    },
+    "Privilege Escalation": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "consent.exe was involved in lsass.exe access with requested access 0x1478, but no evidence confirms successful elevation or privilege escalation."
+    },
+    "Persistence": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "Task modification events involved standard Microsoft\\Windows\\UpdateOrchestrator tasks; no persistence mechanism attributable to payload.exe was provided."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "VBoxService.exe accessed lsass.exe three times and svchost.exe accessed lsass.exe twice; the evidence identifies these interactions as notable but does not establish credential theft."
+    },
+    "Lateral Movement": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No remote execution, remote authentication, or lateral-movement activity was provided."
+    },
+    "Command and Control": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "Microsoft Edge made outbound TCP connections to 204.79.197.203, 40.71.99.188, 13.107.22.200, 13.33.60.120, and 23.216.132.18 over port 443, but the evidence does not identify these connections as command and control."
+    }
+  }
+}

@@ -1,0 +1,76 @@
+Dataset: D_02.json
+
+Completed tool order:
+['find_powershell_events', 'find_command_lines', 'find_process_events', 'find_network_events', 'find_service_task_events', 'find_registry_events', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'whoami.exe /user was executed twice from PowerShell, indicating user or security-context discovery.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'powershell.exe executed an encoded command with a hidden window using -noP -sta -w 1 -enc, and launched whoami.exe /user.'}, 'Privilege Escalation': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'The evidence shows no privilege-change, elevation, or escalation event.'}, 'Persistence': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'No persistence mechanism is recorded; services_tasks is empty and the listed registry activity does not show a persistence configuration.'}, 'Credential Access': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'powershell.exe accessed lsass.exe with GrantedAccess 0x1010, but the evidence does not confirm credential dumping or LSASS inspection.'}, 'Lateral Movement': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'The evidence includes network activity and events on multiple hosts, but does not show a lateral-movement action or remote execution.'}, 'Command and Control': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'PowerShell under SYSTEM connected from 172.18.39.5 to 10.10.10.5 on TCP port 80, but the evidence does not establish command-and-control intent.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+WORKSTATION5.theshire.local recorded suspicious PowerShell execution under `SYSTEM`. PowerShell used `-noP -sta -w 1 -enc`, launched `whoami.exe /user` twice, accessed `lsass.exe` with `GrantedAccess: 0x1010`, and connected to `10.10.10.5:80`. This combination is consistent with stealthy execution, security-context discovery, and potential credential-access tradecraft; however, malicious intent, credential theft, and host compromise are not confirmed by the available evidence.
+
+## 2. Attack Technique(s)
+
+- **Encoded and hidden PowerShell execution:** `powershell.exe -noP -sta -w 1 -enc <encoded payload>`.
+- **Account/security-context discovery:** Repeated execution of `"C:\windows\system32\whoami.exe" /user`.
+- **Suspicious LSASS interaction:** PowerShell accessed `lsass.exe` with `GrantedAccess: 0x1010`; this requires validation but does not prove credential dumping.
+- **Network communication:** PowerShell running as `SYSTEM` connected from `172.18.39.5` to `10.10.10.5` over TCP/80. Command-and-control intent is unconfirmed.
+- No evidence supports persistence, privilege escalation, or lateral movement.
+
+## 3. MITRE ATT&CK Mapping
+
+| Technique | Assessment | Evidence |
+|---|---|---|
+| **T1059.001 – PowerShell** | Confirmed execution | PowerShell launched and executed `whoami.exe`. |
+| **T1027 – Obfuscated/Compressed Files and Information** | Supported | PowerShell used an encoded command with `-enc`; full payload was not available. |
+| **T1033 – System Owner/User Discovery** | Supported | `whoami.exe /user` executed twice. |
+| **T1003.001 – OS Credential Dumping: LSASS Memory** | Inconclusive, not confirmed | PowerShell accessed LSASS with `0x1010`, but no memory-dump or credential-extraction evidence was provided. |
+| **T1071.001 – Web Protocols** | Not established | A TCP/80 connection was observed, but HTTP-based command-and-control was not demonstrated. |
+
+## 4. Supporting Evidence
+
+- **Host:** `WORKSTATION5.theshire.local`.
+- **Execution context:** `SYSTEM`; separate PowerShell security/object-access events were associated with `pgustavo`.
+- **Process chain:** `powershell.exe` → `whoami.exe /user`.
+- **Parent command line:** `powershell.exe -noP -sta -w 1 -enc ...`.
+- **Discovery evidence:** `whoami.exe /user` recorded at event indices 282 and 303.
+- **LSASS access:** PowerShell → `lsass.exe`, `GrantedAccess: 0x1010`; LSASS also accessed PowerShell with `0x1000` and `0x1478`.
+- **Network evidence:** PowerShell under `SYSTEM` connected from `172.18.39.5:65372` to `10.10.10.5:80`.
+- **Negative evidence:** No service/task persistence events, privilege-change events, remote execution, or confirmed credential-dumping output were recorded.
+
+## 5. Investigation Timeline
+
+1. **Event indices 4–7:** PowerShell activity under `SYSTEM`; network filtering and a TCP connection to `10.10.10.5:80` were recorded.
+2. **Event index 282:** `whoami.exe /user` launched by PowerShell under `SYSTEM`; encoded, hidden-window PowerShell parent command observed.
+3. **Event index 288:** PowerShell accessed `whoami.exe` with full access (`0x1fffff`), consistent with normal process interaction for the observed child process.
+4. **Event index 303:** A second `whoami.exe /user` process-creation event was recorded.
+5. **Event indices 2446–2451:** LSASS and PowerShell accessed one another; PowerShell’s LSASS access used `0x1010`.
+6. **Event indices 2460–2461:** PowerShell object-access events associated with `pgustavo`.
+7. **Other observed activity:** `svchost.exe`, `csrss.exe`, `conhost.exe`, Azure Network Watcher, and Active Directory services generated additional process or network events. These do not directly explain the suspicious encoded PowerShell chain and are not treated as malicious evidence.
+
+## 6. Additional Findings
+
+- The encoded PowerShell payload is truncated in the collected evidence; its behavior cannot be determined without the complete command and decoding.
+- `whoami.exe /user` is a legitimate Windows utility, but repeated execution from hidden, encoded PowerShell under `SYSTEM` increases suspicion.
+- LSASS access is security-relevant but can occur through legitimate Windows authentication activity; the available access mask and call traces do not establish credential dumping.
+- Activity was observed on `WORKSTATION6.theshire.local` and `MORDORDC.theshire.local`, but no evidence directly links those events to lateral movement from WORKSTATION5.
+- Registry activity reflects network settings, Windows Error Reporting, BAM, and Cortana/HostActivityManager data; no persistence configuration was identified.
+
+## 7. Confidence
+
+- **Observed activity occurred:** **High** — process, PowerShell, LSASS-access, and network events directly record the activity.
+- **PowerShell execution and user discovery:** **High** — encoded/hidden PowerShell and repeated `whoami.exe /user` execution are directly supported.
+- **Malicious intent:** **Medium** — the combination of encoded hidden execution, `SYSTEM` context, discovery, LSASS access, and network communication is suspicious, but the payload and outcome are unavailable.
+- **Credential access:** **Inconclusive / Medium confidence** — LSASS was accessed by PowerShell, but credential extraction is not confirmed.
+- **Command and control:** **Inconclusive / Low confidence** — the TCP/80 connection is observed, but C2 intent is not established.
+- **Privilege escalation, persistence, and lateral movement:** **Unsupported** based on the collected evidence.
+
+Runtime seconds: 70.93
+
+Token usage totals:
+{'input_tokens': 134985, 'output_tokens': 6299, 'total_tokens': 141284}
+
+Estimated API cost:
+{'input_cost_usd': 0.16873125, 'output_cost_usd': 0.06299, 'total_cost_usd': 0.23172125}

@@ -1,0 +1,61 @@
+{
+  "dataset": "D_10.json",
+  "runtime_seconds": 90.76443545799702,
+  "token_totals": {
+    "input_tokens": 160309,
+    "output_tokens": 7465,
+    "total_tokens": 167774
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.20038625000000002,
+    "output_cost_usd": 0.07465000000000001,
+    "total_cost_usd": 0.27503625000000004
+  },
+  "completed_tool_order": [
+    "find_registry_events",
+    "find_process_events",
+    "find_powershell_events",
+    "find_command_lines",
+    "get_users",
+    "find_service_task_events",
+    "find_network_events",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No account-discovery command, account enumeration output, or process activity explicitly showing account discovery is present. The recorded commands include dsregcmd.exe, cmd, and service-related processes, but no account enumeration content."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "Medium",
+      "supporting_evidence": "PowerShell executable activity was observed on WORKSTATION6 under SYSTEM, with svchost.exe accessing powershell.exe using 0x1000, 0x2000, and 0x101000. Registry telemetry also records microphone capability activity associated with C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe, including LastUsedTimeStart and LastUsedTimeStop values between 2020-06-09 22:51:55 and 22:52:00. No PowerShell command-line content is available."
+    },
+    "Privilege Escalation": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "The evidence shows processes running under SYSTEM, but does not show a transition to SYSTEM, exploitation, token manipulation, or another privilege-escalation action. The service, scheduled-task, registry, and process-access events do not establish escalation."
+    },
+    "Persistence": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "A service state-change event (7040) occurred on WORKSTATION6, and a scheduled-task modification event (4702) for \\Microsoft\\Windows\\SoftwareProtectionPlatform\\SvcRestartTask occurred on MORDORDC. No service name, task action, persistence payload, or unauthorized configuration is provided. The evidence does not establish persistence."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "Event ID 10 telemetry shows lsass.exe access involving Windows components, including svchost.exe, dsregcmd.exe, services.exe, sppsvc.exe, backgroundTaskHost.exe, and RuntimeBroker.exe; some accesses use 0x1478. However, the evidence describes these interactions as potentially consistent with normal OS authentication and service activity and provides no credential-dumping output, image hashes, or malicious command line."
+    },
+    "Lateral Movement": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "Network and authentication events involve the MORDORDC$ machine account connecting to MORDORDC, including 172.18.38.5, loopback IPv6 addresses, and an IPC$ share. The recorded LDAP connections are from lsass.exe to the same host, and no cross-host authentication, remote service creation, remote execution, or administration activity is shown."
+    },
+    "Command and Control": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No external or suspicious remote destination, beaconing pattern, command channel, or C2-related process activity is present. The network evidence consists of local or same-host LDAP traffic, machine-account logons, and an IPC$ share event on MORDORDC."
+    }
+  }
+}

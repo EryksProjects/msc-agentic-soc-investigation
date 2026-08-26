@@ -1,0 +1,82 @@
+Dataset: D_07.json
+
+Completed tool order:
+['find_process_events', 'find_command_lines', 'find_service_task_events', 'find_network_events', 'find_registry_events', 'find_powershell_events', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'SAMR and LSARPC access occurred on MORDORDC.theshire.local under WEC$ and WORKSTATION5$, but the supplied evidence does not identify account enumeration activity or an account-discovery objective.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'Execution-related activity includes Explorer.EXE accessing C:\\Users\\pgustavo\\Desktop\\GruntHTTP.exe, service events referencing C:\\Windows\\System32\\GruntHTTP2.exe, and observed execution of taskhostw.exe, TrustedInstaller.exe, TiWorker.exe, wmiprvse.exe, and sppsvc.exe.'}, 'Privilege Escalation': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'The Cyb3rWard0g service is configured to run as LocalSystem and was associated with pgustavo, but the evidence does not show that pgustavo obtained elevated privileges or that privilege escalation was the objective.'}, 'Persistence': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'A user-mode service named OTR was configured for auto start on WORKSTATION6.theshire.local, and Cyb3rWard0g was configured with service start type 2; however, the surrounding IPC$ svcctl access and authentication activity make a remote-service or execution objective plausible, so persistence cannot be established as primary.'}, 'Credential Access': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'lsass.exe accessed taskhostw.exe and wmiprvse.exe with GrantedAccess 0x1478, while other LSASS interactions used 0x1000; the evidence identifies higher-access interactions for validation but does not show credential dumping or credential theft.'}, 'Lateral Movement': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'On WORKSTATION6.theshire.local, pgustavo authenticated with LogonType 3 from 172.18.39.5, accessed IPC$ svcctl, and service events at the same time created OTR and Cyb3rWard0g referencing GruntHTTP2.exe, including execution as LocalSystem. This cross-host authentication, service-control access, and service creation provide the strongest supported objective.'}, 'Command and Control': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'The evidence contains no network connection records, remote endpoints, or command-and-control activity. The GruntHTTP and GruntHTTP2 names and paths alone do not establish command and control.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+A suspicious service-control and service-creation sequence was observed on **WORKSTATION6.theshire.local** under **pgustavo** at approximately **2020-08-06 02:27:08–02:27:29**. The activity included Logon Type 3 authentication from **172.18.39.5**, IPC$ access to **svcctl**, and creation/configuration of services referencing **C:\Windows\System32\GruntHTTP2.exe**, including **Cyb3rWard0g** running as **LocalSystem**.
+
+This sequence is **consistent with remote service execution or administrative activity** and is the strongest supported malicious-behavior hypothesis. However, the evidence does not confirm malware execution, compromise, or attacker intent. The related **GruntHTTP.exe** artifact on WORKSTATION5 also requires validation.
+
+## 2. Attack Technique(s)
+
+- **Supported suspicious behavior: Lateral movement / remote service execution**
+  - Cross-host network authentication, IPC$ `svcctl` access, and service creation occurred together on WORKSTATION6.
+- **Supported: Execution-related activity**
+  - Service configuration referenced `GruntHTTP2.exe`; process and command-line telemetry also showed Windows service, WMI, servicing, and scheduled-task activity.
+  - Direct execution of `GruntHTTP.exe` is not confirmed solely by the Event ID 10 access event.
+- **Inconclusive: Persistence**
+  - `OTR` was configured for auto-start and `Cyb3rWard0g` used service start type 2, but the surrounding remote service-control activity better supports a remote execution objective than standalone persistence.
+- **Inconclusive: Credential access**
+  - LSASS accessed `taskhostw.exe` and `wmiprvse.exe` with `GrantedAccess 0x1478`; no credential dumping or theft was observed.
+
+## 3. MITRE ATT&CK Mapping
+
+- **T1021.002 – SMB/Windows Admin Shares:** Supported by Type 3 authentication and IPC$ access to `svcctl` on WORKSTATION6.
+- **T1569.002 – System Services: Service Execution:** Supported by service-control access and service creation referencing `GruntHTTP2.exe`, including execution as LocalSystem.
+- **T1543.003 – Create or Modify System Process: Windows Service:** Observed service creation/configuration, but persistence as the primary objective is inconclusive.
+- **T1059.001 – PowerShell:** Unsupported; no PowerShell events or commands were provided.
+- **T1003 – OS Credential Dumping:** Unsupported; higher-access LSASS interactions alone do not establish credential dumping.
+
+## 4. Supporting Evidence
+
+- **WORKSTATION6 / pgustavo**
+  - Event 4624, Logon Type 3 from `172.18.39.5` at `02:27:08` and `02:27:29`.
+  - Events 5140/5145: IPC$ access and `svcctl` access with `AccessMask 0x12019f`.
+  - Event 7045: service **OTR**, auto-start, image `C:\Windows\System32\GruntHTTP2.exe`, account `pgustavo`.
+  - Event 4697: service **Cyb3rWard0g**, image `C:\Windows\System32\GruntHTTP2.exe`, configured for **LocalSystem**, start type 2.
+- **WORKSTATION5**
+  - Explorer accessed `C:\Users\pgustavo\Desktop\GruntHTTP.exe` with `GrantedAccess 0x2000`.
+  - LSASS accessed `taskhostw.exe` and `wmiprvse.exe` with `GrantedAccess 0x1478`.
+  - Windows servicing, WMI, Software Protection, and scheduled-task activity used expected system paths.
+- **MORDORDC**
+  - `WEC$` and `WORKSTATION5$` accessed SAMR/LSARPC over IPC$, but the evidence does not establish account discovery or malicious enumeration.
+
+## 5. Investigation Timeline
+
+- **02:27:08** — `pgustavo` authenticated to WORKSTATION6 from `172.18.39.5`; IPC$ and `svcctl` access observed.
+- **02:27:20** — Scheduled task `\Microsoft\Windows\LanguageComponentsInstaller\Installation` recorded on WORKSTATION5.
+- **02:27:29** — A second `pgustavo` authentication and `svcctl` access occurred on WORKSTATION6.
+- **02:27:29** — Services **OTR** and **Cyb3rWard0g** were created/configured with `GruntHTTP2.exe`.
+- **02:28:20** — A service configuration event for **Microsoft NDIS Capture** occurred on WORKSTATION5.
+- **02:28:42–02:28:44** — `WEC$` and `WORKSTATION5$` accessed SAMR/LSARPC on MORDORDC.
+- **Observed across the collection** — Expected Windows servicing, WMI, and SYSTEM process activity; no PowerShell activity was observed.
+
+## 6. Additional Findings
+
+- The names **GruntHTTP.exe** and **GruntHTTP2.exe** are notable, but names alone do not establish maliciousness.
+- Validate both files using cryptographic hashes, signer information, compile metadata, file origin, creation timestamps, and endpoint execution telemetry.
+- Determine whether `172.18.39.5` is an authorized administrative source for WORKSTATION6 and whether `pgustavo` was authorized to create services.
+- Review service start/stop events, process creation for `GruntHTTP2.exe`, task configuration, and corresponding authentication records.
+- The supplied evidence does not confirm command-and-control, credential theft, privilege escalation, or compromise.
+
+## 7. Confidence
+
+- **Observed activity occurred:** High confidence. Multiple correlated authentication, IPC$, service, process, and access events support the sequence.
+- **Remote service execution/lateral movement behavior:** High confidence that the behavior is supported by the evidence.
+- **Malicious intent:** Moderate confidence; the cross-host `svcctl` activity and LocalSystem service referencing `GruntHTTP2.exe` are suspicious, but file validation and authorization context are missing.
+- **Persistence as the primary objective:** Inconclusive, medium confidence.
+- **Compromise or malware execution confirmed:** No; unsupported by the supplied evidence.
+
+Runtime seconds: 88.94
+
+Token usage totals:
+{'input_tokens': 191907, 'output_tokens': 7236, 'total_tokens': 199143}
+
+Estimated API cost:
+{'input_cost_usd': 0.23988375, 'output_cost_usd': 0.07236000000000001, 'total_cost_usd': 0.31224375000000004}

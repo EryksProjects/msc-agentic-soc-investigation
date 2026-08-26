@@ -1,0 +1,72 @@
+Dataset: D_03.json
+
+Completed tool order:
+['find_powershell_events', 'find_network_events', 'find_command_lines', 'find_service_task_events', 'find_process_events', 'find_registry_events', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'No account or user discovery commands, process behavior, or related events are present in evidence_memory.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'HR001.shire.com shows wscript.exe executing C:\\Windows\\system32\\autoupdate.vbs, which launches encoded PowerShell and cmd.exe; PowerShell also spawned conhost.exe. Execution used -noP, -sta, -w 1, and an encoded command.'}, 'Privilege Escalation': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'Execution occurred under NT AUTHORITY\\SYSTEM in addition to user contexts, and svchost.exe accessed PowerShell with elevated process-access rights. The evidence does not show how privileges were obtained or establish an escalation event.'}, 'Persistence': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'The script C:\\Windows\\system32\\autoupdate.vbs was executed, but services_tasks is empty and evidence_memory does not identify a scheduled task, service installation, startup entry, or other persistence mechanism.'}, 'Credential Access': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'Multiple svchost.exe and wmiprvse.exe processes accessed lsass.exe with access values 0x1000 and 0x1400. The evidence does not identify credential dumping, credential material, or an associated malicious process.'}, 'Lateral Movement': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'HFDC01.shire.com recorded machine-account network logons and SYSVOL access, while HR001.shire.com recorded a local logon event. The evidence does not establish remote execution, remote administration, or movement from one host to another.'}, 'Command and Control': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'PowerShell activity used encoded commands, hidden windows, no-profile execution, randomized task URI selection, sleep intervals, custom headers, AES encryption, random IV generation, MAC validation, packet cleanup, and outbound web activity through System.Net.WebClient. Network-related events were logged, but contacted destinations are not provided.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+HR001.shire.com shows confirmed execution of an obfuscated script chain involving `wscript.exe`, encoded hidden PowerShell, `cmd.exe`, and `C:\Windows\System32\autoupdate.vbs`. The PowerShell code used `System.Net.WebClient`, randomized task URIs, sleep intervals, custom headers, AES-related processing, random IV generation, and MAC validation. This combination is suspicious and consistent with script-based payload retrieval or beaconing, but contacted destinations and the decoded payload were not collected. Execution occurred under `SHIRE\pgustavo`, `SHIRE\nmartha`, and `NT AUTHORITY\SYSTEM` contexts.
+
+## 2. Attack Technique(s)
+
+- **Primary: Obfuscated script execution** — encoded PowerShell (`-enc`), hidden window (`-w 1`), and no-profile execution (`-noP`) were used in an unusual `wscript.exe` → PowerShell → `cmd.exe` chain.
+- **Secondary: Script-based web communication** — PowerShell instantiated `System.Net.WebClient`, added custom headers, selected randomized task URIs, and generated encrypted communication material. This supports suspicious outbound web activity, but does not independently confirm command-and-control.
+- **Inconclusive: Credential-access-related activity** — `svchost.exe` and `wmiprvse.exe` accessed `lsass.exe`; the evidence does not show credential dumping or extracted credentials.
+- **Unsupported/inconclusive: Persistence, privilege escalation, and lateral movement** — no scheduled task, service installation, startup entry, remote execution, or confirmed privilege-escalation event was identified.
+
+## 3. MITRE ATT&CK Mapping
+
+- **T1059.001 – Command and Scripting Interpreter: PowerShell:** Confirmed encoded PowerShell execution on HR001.
+- **T1059.005 – Command and Scripting Interpreter: Visual Basic:** Supported by `WScript.exe` executing `autoupdate.vbs`.
+- **T1059.003 – Command and Scripting Interpreter: Windows Command Shell:** Supported by `cmd.exe /c C:\Windows\System32\autoupdate.vbs`.
+- **T1027 – Obfuscated/Compressed Files and Information:** Supported by Base64-encoded PowerShell and encrypted/randomized communication logic.
+- **T1071.001 – Application Layer Protocol: Web Protocols:** Suspicious but not confirmed; `WebClient` and outbound network events were observed, while destinations and protocol details are unavailable.
+- **T1003.001 – OS Credential Dumping: LSASS Memory:** Not confirmed; LSASS access was observed, but no dumping behavior or credential material was established.
+
+## 4. Supporting Evidence
+
+- **Host:** `HR001.shire.com`; Windows PowerShell 5.1.
+- **Execution chain:**  
+  `wscript.exe` → `powershell.exe -noP -sta -w 1 -enc ...` → `cmd.exe /c C:\Windows\System32\autoupdate.vbs`.
+- **PowerShell behavior:** `Start-Sleep`, random IV generation, byte-array processing, `System.Net.WebClient`, custom headers, randomized task URI selection, AES usage, MAC validation, and packet cleanup.
+- **Identities:** Activity was recorded under `SHIRE\pgustavo`, `SHIRE\nmartha` (SID ending `-1106`), and `NT AUTHORITY\SYSTEM`.
+- **Network evidence:** PowerShell network events, including Event IDs 3 and 5156, were recorded; no destination addresses were provided.
+- **Process-access evidence:** `svchost.exe` and `wmiprvse.exe` accessed `lsass.exe`; `svchost.exe` also accessed PowerShell with elevated process-access rights.
+- **Persistence evidence:** No service, scheduled task, or other persistence event was collected.
+
+## 5. Investigation Timeline
+
+- **2019-05-18 20:43:35.599Z:** HR001 recorded a local interactive logon for `pgustavo`, with `nmartha` as the subject user.
+- **Process sequence on HR001:** `wscript.exe` executed `autoupdate.vbs`; PowerShell launched with encoded, hidden, no-profile options; PowerShell spawned `cmd.exe` and `conhost.exe`.
+- **During PowerShell execution:** Script-block telemetry recorded sleep delays, randomization, WebClient construction, custom headers, randomized task URI selection, AES processing, MAC validation, and packet cleanup.
+- **During the same investigation window:** SYSTEM-associated process access to PowerShell and LSASS was recorded.
+- **2019-05-18 20:43:56.869–20:43:57.124Z:** HFDC01 recorded machine-account network logons and SYSVOL/GPO file access. This evidence does not establish lateral movement and is not directly linked to the HR001 script chain.
+
+## 6. Additional Findings
+
+- The suspicious execution chain and encoded PowerShell activity are confirmed observations; malicious intent is strongly suggested by concealment, encryption, randomized communication logic, and web activity, but the payload was not decoded.
+- SYSTEM execution increases the potential impact of the activity, but does not prove privilege escalation because the acquisition path for SYSTEM rights is unknown.
+- LSASS access should be validated against expected Windows services and WMI activity before classifying it as credential access.
+- The identities `nmartha` and `pgustavo` appear in different telemetry sources; attribution to a single initiating user remains unresolved.
+- `autoupdate.vbs`, the encoded PowerShell payload, process hashes, outbound destinations, proxy configuration, and persistence locations require collection and analysis.
+- HFDC01 SYSVOL access appears associated with normal machine-account/GPO processing in the available evidence and should be treated as unrelated unless additional correlation links it to HR001.
+
+## 7. Confidence
+
+- **Observed execution:** **High** — directly supported by process and PowerShell telemetry.
+- **Observed suspicious obfuscation and web-communication logic:** **High** — directly supported by encoded PowerShell, hidden execution, WebClient use, randomized URIs, encryption, and network events.
+- **Maliciousness assessment:** **Medium-High** — the combined behavior is strongly consistent with attacker tradecraft, but the decoded payload, destinations, and resulting actions are unavailable.
+- **Confirmed command-and-control:** **Not established** — communication setup and outbound network activity are supported, but no contacted destinations or confirmed C2 exchange were collected.
+- **Confirmed credential access, persistence, privilege escalation, or lateral movement:** **No** — each remains unsupported or inconclusive based on the available evidence.
+
+Runtime seconds: 91.55
+
+Token usage totals:
+{'input_tokens': 217119, 'output_tokens': 7181, 'total_tokens': 224300}
+
+Estimated API cost:
+{'input_cost_usd': 0.27139875, 'output_cost_usd': 0.07181, 'total_cost_usd': 0.34320875}

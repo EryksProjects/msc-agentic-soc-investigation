@@ -1,0 +1,61 @@
+{
+  "dataset": "D_02.json",
+  "runtime_seconds": 70.93469045800157,
+  "token_totals": {
+    "input_tokens": 134985,
+    "output_tokens": 6299,
+    "total_tokens": 141284
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.16873125,
+    "output_cost_usd": 0.06299,
+    "total_cost_usd": 0.23172125
+  },
+  "completed_tool_order": [
+    "find_powershell_events",
+    "find_command_lines",
+    "find_process_events",
+    "find_network_events",
+    "find_service_task_events",
+    "find_registry_events",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "whoami.exe /user was executed twice from PowerShell, indicating user or security-context discovery."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "powershell.exe executed an encoded command with a hidden window using -noP -sta -w 1 -enc, and launched whoami.exe /user."
+    },
+    "Privilege Escalation": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "The evidence shows no privilege-change, elevation, or escalation event."
+    },
+    "Persistence": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No persistence mechanism is recorded; services_tasks is empty and the listed registry activity does not show a persistence configuration."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "powershell.exe accessed lsass.exe with GrantedAccess 0x1010, but the evidence does not confirm credential dumping or LSASS inspection."
+    },
+    "Lateral Movement": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "The evidence includes network activity and events on multiple hosts, but does not show a lateral-movement action or remote execution."
+    },
+    "Command and Control": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "PowerShell under SYSTEM connected from 172.18.39.5 to 10.10.10.5 on TCP port 80, but the evidence does not establish command-and-control intent."
+    }
+  }
+}

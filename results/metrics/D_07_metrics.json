@@ -1,0 +1,61 @@
+{
+  "dataset": "D_07.json",
+  "runtime_seconds": 88.94383295800071,
+  "token_totals": {
+    "input_tokens": 191907,
+    "output_tokens": 7236,
+    "total_tokens": 199143
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.23988375,
+    "output_cost_usd": 0.07236000000000001,
+    "total_cost_usd": 0.31224375000000004
+  },
+  "completed_tool_order": [
+    "find_process_events",
+    "find_command_lines",
+    "find_service_task_events",
+    "find_network_events",
+    "find_registry_events",
+    "find_powershell_events",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "SAMR and LSARPC access occurred on MORDORDC.theshire.local under WEC$ and WORKSTATION5$, but the supplied evidence does not identify account enumeration activity or an account-discovery objective."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "Execution-related activity includes Explorer.EXE accessing C:\\Users\\pgustavo\\Desktop\\GruntHTTP.exe, service events referencing C:\\Windows\\System32\\GruntHTTP2.exe, and observed execution of taskhostw.exe, TrustedInstaller.exe, TiWorker.exe, wmiprvse.exe, and sppsvc.exe."
+    },
+    "Privilege Escalation": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "The Cyb3rWard0g service is configured to run as LocalSystem and was associated with pgustavo, but the evidence does not show that pgustavo obtained elevated privileges or that privilege escalation was the objective."
+    },
+    "Persistence": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "A user-mode service named OTR was configured for auto start on WORKSTATION6.theshire.local, and Cyb3rWard0g was configured with service start type 2; however, the surrounding IPC$ svcctl access and authentication activity make a remote-service or execution objective plausible, so persistence cannot be established as primary."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "lsass.exe accessed taskhostw.exe and wmiprvse.exe with GrantedAccess 0x1478, while other LSASS interactions used 0x1000; the evidence identifies higher-access interactions for validation but does not show credential dumping or credential theft."
+    },
+    "Lateral Movement": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "On WORKSTATION6.theshire.local, pgustavo authenticated with LogonType 3 from 172.18.39.5, accessed IPC$ svcctl, and service events at the same time created OTR and Cyb3rWard0g referencing GruntHTTP2.exe, including execution as LocalSystem. This cross-host authentication, service-control access, and service creation provide the strongest supported objective."
+    },
+    "Command and Control": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "The evidence contains no network connection records, remote endpoints, or command-and-control activity. The GruntHTTP and GruntHTTP2 names and paths alone do not establish command and control."
+    }
+  }
+}

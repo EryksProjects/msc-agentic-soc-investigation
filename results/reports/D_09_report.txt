@@ -1,0 +1,79 @@
+Dataset: D_09.json
+
+Completed tool order:
+['find_process_events', 'find_command_lines', 'find_service_task_events', 'find_registry_events', 'find_powershell_events', 'find_network_events', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Unsupported', 'confidence': 'Low', 'supporting_evidence': 'No account-discovery commands or activity are provided. The evidence only identifies the APT-Simulator, LocalSystem, and other existing user or service contexts.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'cmd.exe executed PING.EXE, 7z.exe, and C:\\TMP\\CreateNamedPipe.exe. CreateNamedPipe.exe was extracted from an encrypted archive and executed multiple times.'}, 'Privilege Escalation': {'status': 'Supported', 'confidence': 'Medium', 'supporting_evidence': 'The APT-Simulator account created and started service tbbd05, which was recorded under LocalSystem and associated with NT AUTHORITY\\SYSTEM activity. The service redirected output to the named pipe \\\\.\\pipe\\334485.'}, 'Persistence': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'A service named tbbd05 was created and started, which could provide a persistence mechanism, but the evidence also shows the service was stopped and does not establish continued or reboot-persistent execution.'}, 'Credential Access': {'status': 'Unsupported', 'confidence': 'Low', 'supporting_evidence': 'No credential-access commands, credential files, authentication data, or credential-related process activity are provided.'}, 'Lateral Movement': {'status': 'Unsupported', 'confidence': 'Low', 'supporting_evidence': 'The network evidence shows local or host-associated connections, including loopback, link-local, and 192.168.2.5 addresses, but does not show movement to another host or remote execution.'}, 'Command and Control': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'curl.exe from the APT-Simulator Documents directory generated network activity, but no destination details or evidence of an external command-and-control channel are provided. Named-pipe activity demonstrates local IPC without establishing command and control.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+On `WORKSTATION5`, the `WORKSTATION5\APT-Simulator` account executed a toolset from an encrypted 7-Zip archive, extracted `CreateNamedPipe.exe` to `C:\TMP`, and ran it multiple times with named-pipe identifiers. The account also created and started service `tbbd05`, which executed under `NT AUTHORITY\SYSTEM` and wrote output to `\\.\pipe\334485`.
+
+The activity is **confirmed as having occurred** and is **suspicious and consistent with controlled post-exploitation simulation**. The evidence does not confirm external compromise, credential access, lateral movement, persistence, or command-and-control.
+
+## 2. Attack Technique(s)
+
+- **Windows command-shell execution:** `cmd.exe` consistently spawned `7z.exe`, `CreateNamedPipe.exe`, `sc.exe` commands, and related utilities.
+- **Archive-based tool deployment:** An encrypted archive was extracted with 7-Zip into `C:\TMP`.
+- **Named-pipe IPC:** `CreateNamedPipe.exe` was executed with identifiers including `MSSE-1337-server`, `msagent_fedac123`, `postex_ssh_fedac123`, and `334485`.
+- **Windows service execution:** Service `tbbd05` was created, started, and executed under `NT AUTHORITY\SYSTEM`.
+- **Suspicious temporary-path execution:** `C:\TMP\CreateNamedPipe.exe` is an unusual execution location, although its maliciousness is not independently confirmed.
+
+## 3. MITRE ATT&CK Mapping
+
+| Technique | Assessment | Evidence |
+|---|---|---|
+| **T1059.003 – Command and Scripting Interpreter: Windows Command Shell** | Supported | `cmd.exe` was the parent of the archive utility, named-pipe tool, and service-control commands. |
+| **T1543.003 – Create or Modify System Process: Windows Service** | Supported | `sc create tbbd05` created a service configured for demand start. |
+| **T1569.002 – System Services: Service Execution** | Supported | `sc start tbbd05` launched a command under `NT AUTHORITY\SYSTEM`. |
+| **T1559 – Inter-Process Communication** | Inconclusive/not directly mapped | Named-pipe activity was observed, but the evidence does not establish a specific ATT&CK sub-technique or malicious IPC use. |
+| **Persistence** | Inconclusive | The service could provide persistence, but it was configured for demand start and later stopped; reboot persistence was not demonstrated. |
+| **Privilege Escalation** | Inconclusive | SYSTEM-context service execution occurred, but the evidence does not establish unauthorized privilege escalation. |
+
+## 4. Supporting Evidence
+
+- Host: `WORKSTATION5`; primary user: `WORKSTATION5\APT-Simulator`.
+- 7-Zip extracted `CreateNamedPipe.exe` from encrypted `enc-toolset.7z` into `C:\TMP`.
+- `CreateNamedPipe.exe` executed repeatedly from `C:\TMP` under the APT-Simulator account.
+- `sc create tbbd05 ... start= demand` and `sc start tbbd05` were executed.
+- Service execution produced `C:\Windows\System32\cmd.exe` activity under `NT AUTHORITY\SYSTEM`, redirecting output to `\\.\pipe\334485`.
+- Service `tbbd05` was recorded in service events 4697 and 7045 and was subsequently stopped.
+- Registry BAM data recorded execution of `C:\TMP\CreateNamedPipe.exe`.
+- Network evidence shows local, link-local, Azure-agent, and host-associated connections; no external destination or remote host activity is established.
+
+## 5. Investigation Timeline
+
+- **Initial execution:** `cmd.exe` launched `PING.EXE` and performed loopback pings.
+- **Tool extraction:** The APT-Simulator account used `7z.exe` from its Documents directory to extract `CreateNamedPipe.exe` to `C:\TMP`.
+- **Named-pipe activity:** `CreateNamedPipe.exe` was run with multiple pipe identifiers and associated `conhost.exe` processes.
+- **Cleanup/interruption:** `taskkill /IM CreateNamedPipe.exe /F` was executed after an initial run.
+- **Service creation and execution:** Service `tbbd05` was created and started; its payload executed as SYSTEM and wrote to `\\.\pipe\334485`.
+- **Service termination:** `sc stop tbbd05` was executed.
+- **Recorded service events:** Service creation/start activity was recorded under event IDs 4697 and 7045.
+
+## 6. Additional Findings
+
+- A PowerShell-related event was recorded, but no command line or user context was available; no conclusion about PowerShell-based execution is supported.
+- `curl.exe` from the APT-Simulator tool directory generated host-associated network activity, but destination details are unavailable and command-and-control is not established.
+- The service name `tbbd05`, SYSTEM execution, named-pipe redirection, encrypted archive, and temporary-path tool execution are suspicious combinations requiring validation.
+- The account name and tool paths explicitly reference `APT-Simulator`, supporting a controlled simulation explanation; this does not independently prove the activity was benign.
+- No evidence supports account discovery, credential access, lateral movement, or external command-and-control.
+
+## 7. Confidence
+
+- **Observed activity occurred:** **High** — supported by process, command-line, service, registry, and network telemetry.
+- **Execution assessment:** **High** — direct evidence shows archive extraction, tool execution, named-pipe use, and service activity.
+- **SYSTEM-context execution:** **High** — the service payload executed under `NT AUTHORITY\SYSTEM`.
+- **Malicious intent:** **Inconclusive / Medium-Low** — behavior is suspicious and consistent with attacker tradecraft, but the explicit `APT-Simulator` context and lack of external compromise evidence prevent confirmation of malicious activity.
+- **Persistence:** **Inconclusive / Medium**.
+- **External compromise, C2, credential access, or lateral movement:** **Unsupported / Low**.
+
+Runtime seconds: 84.22
+
+Token usage totals:
+{'input_tokens': 104198, 'output_tokens': 7439, 'total_tokens': 111637}
+
+Estimated API cost:
+{'input_cost_usd': 0.1302475, 'output_cost_usd': 0.07439, 'total_cost_usd': 0.20463749999999997}

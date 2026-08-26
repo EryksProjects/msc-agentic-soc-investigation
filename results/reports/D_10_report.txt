@@ -1,0 +1,79 @@
+Dataset: D_10.json
+
+Completed tool order:
+['find_registry_events', 'find_process_events', 'find_powershell_events', 'find_command_lines', 'get_users', 'find_service_task_events', 'find_network_events', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'No account-discovery command, account enumeration output, or process activity explicitly showing account discovery is present. The recorded commands include dsregcmd.exe, cmd, and service-related processes, but no account enumeration content.'}, 'Execution': {'status': 'Supported', 'confidence': 'Medium', 'supporting_evidence': 'PowerShell executable activity was observed on WORKSTATION6 under SYSTEM, with svchost.exe accessing powershell.exe using 0x1000, 0x2000, and 0x101000. Registry telemetry also records microphone capability activity associated with C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe, including LastUsedTimeStart and LastUsedTimeStop values between 2020-06-09 22:51:55 and 22:52:00. No PowerShell command-line content is available.'}, 'Privilege Escalation': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'The evidence shows processes running under SYSTEM, but does not show a transition to SYSTEM, exploitation, token manipulation, or another privilege-escalation action. The service, scheduled-task, registry, and process-access events do not establish escalation.'}, 'Persistence': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'A service state-change event (7040) occurred on WORKSTATION6, and a scheduled-task modification event (4702) for \\Microsoft\\Windows\\SoftwareProtectionPlatform\\SvcRestartTask occurred on MORDORDC. No service name, task action, persistence payload, or unauthorized configuration is provided. The evidence does not establish persistence.'}, 'Credential Access': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'Event ID 10 telemetry shows lsass.exe access involving Windows components, including svchost.exe, dsregcmd.exe, services.exe, sppsvc.exe, backgroundTaskHost.exe, and RuntimeBroker.exe; some accesses use 0x1478. However, the evidence describes these interactions as potentially consistent with normal OS authentication and service activity and provides no credential-dumping output, image hashes, or malicious command line.'}, 'Lateral Movement': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'Network and authentication events involve the MORDORDC$ machine account connecting to MORDORDC, including 172.18.38.5, loopback IPv6 addresses, and an IPC$ share. The recorded LDAP connections are from lsass.exe to the same host, and no cross-host authentication, remote service creation, remote execution, or administration activity is shown.'}, 'Command and Control': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'No external or suspicious remote destination, beaconing pattern, command channel, or C2-related process activity is present. The network evidence consists of local or same-host LDAP traffic, machine-account logons, and an IPC$ share event on MORDORDC.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+Observed activity occurred on **WORKSTATION6.mordor.local** and **MORDORDC.mordor.local** on **2020-06-09 22:51–22:52 local time**. The strongest investigation finding is **PowerShell execution under SYSTEM on WORKSTATION6**, accompanied by repeated `svchost.exe` access to `powershell.exe` and microphone capability registry activity.
+
+The activity is **confirmed to have occurred**, but malicious intent is **inconclusive**. No PowerShell command line, encoded or hidden payload, suspicious execution path, credential-dumping output, external network connection, or cross-host execution was collected.
+
+## 2. Attack Technique(s)
+
+- **Suspicious PowerShell execution:** PowerShell activity was observed under `SYSTEM` on WORKSTATION6. `svchost.exe` accessed `powershell.exe` with `0x1000`, `0x2000`, and `0x101000`, which warrants validation because the parent/service context and command content are unavailable.
+- **Potential security/privacy setting modification:** `svchost.exe` created and modified microphone capability consent records, including:
+  - `HKU\...\ConsentStore\microphone\NonPackaged\Value = Allow`
+  - `HKLM\...\ConsentStore\microphone\NonPackaged\C:#Windows#System32#WindowsPowerShell#v1.0#powershell.exe`
+  - `LastUsedTimeStart` and `LastUsedTimeStop` values from approximately **22:51:55–22:52:00**
+  
+  This confirms capability-access telemetry associated with PowerShell, but does not establish unauthorized audio capture or malicious intent.
+- **Credential-access assessment:** LSASS interactions, including some `0x1478` access, are **inconclusive**. The call traces reference Windows authentication/RPC components, and no credential-dumping behavior or output was observed.
+- **Unsupported behaviors:** The evidence does not support persistence, privilege escalation, lateral movement, command and control, or account discovery.
+
+## 3. MITRE ATT&CK Mapping
+
+- **T1059.001 – Command and Scripting Interpreter: PowerShell:** Supported as execution activity; malicious use is not confirmed.
+- **T1112 – Modify Registry:** Registry creation and value modification were observed in the Windows CapabilityAccessManager microphone consent paths. The security impact and intent remain inconclusive.
+- **T1055 – Process Injection:** Not established. Process-access rights, including `0x101000`, do not by themselves prove injection.
+- **T1003 – OS Credential Dumping:** Not established. LSASS access was observed, but supporting dump behavior is absent.
+- **T1543/T1053 – Create or Modify System Process / Scheduled Task:** Not established. A service state change and scheduled-task modification were recorded without configuration details or evidence of attacker-controlled persistence.
+- **T1021/T1072 – Remote Services or Software Deployment Tools:** Not established. Network activity was local or same-host and involved the machine account.
+
+## 4. Supporting Evidence
+
+- **WORKSTATION6, SYSTEM:** PowerShell image observed at `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` (Event ID 7, event index 4944).
+- **WORKSTATION6, SYSTEM:** `svchost.exe` accessed PowerShell with `0x2000`, `0x1000`, and `0x101000` (Event ID 10; event indices 4735, 4951–4954, 4994).
+- **WORKSTATION6, SYSTEM:** Microphone consent value set to `Allow` and PowerShell-specific capability timestamps recorded by `svchost.exe` (Event IDs 12/13; event indices 5118–5119, 5205–5209, 5444–5445).
+- **MORDORDC, SYSTEM:** LSASS accessed or was accessed by native Windows components including `svchost.exe`, `dsregcmd.exe`, `services.exe`, and `sppsvc.exe`; some accesses used `0x1478`.
+- **Command-line evidence:** No PowerShell command-line content was captured. Available commands were primarily standard service, scheduled-task, Azure diagnostics, `dsregcmd.exe`, and a bare `cmd`.
+- **Network evidence:** MORDORDC machine-account logons and LDAP traffic were local/same-host, including `172.18.38.5`, loopback IPv6, and an `IPC$` share. No external destination or cross-host execution was observed.
+
+## 5. Investigation Timeline
+
+- **22:51:02–22:51:03:** MORDORDC `lsass.exe` established same-host LDAP connections to port 389; machine-account network logons were recorded.
+- **22:51:04–22:51:06:** MORDORDC service activity and `IPC$` access occurred under `MORDORDC$`; WORKSTATION6 SecurityManager registry keys were created by `svchost.exe`.
+- **22:51:35:** The `SoftwareProtectionPlatform\SvcRestartTask` scheduled task was modified on MORDORDC under `MORDORDC$`.
+- **22:51:54–22:51:55:** WORKSTATION6 microphone CapabilityAccessManager keys were created, including the PowerShell-specific path.
+- **22:51:55–22:52:00:** PowerShell microphone capability timestamps were written; `LastUsedTimeStop` was updated through approximately 22:52:00.
+- **22:52:06–22:52:50:** Additional local machine-account logons and LSASS-related network events occurred on MORDORDC.
+- **22:52:23:** A service state-change event (7040) occurred on WORKSTATION6; service identity and configuration were not provided.
+
+## 6. Additional Findings
+
+- The PowerShell-related registry activity is more investigation-relevant than generic registry creation because it records an **Allow** microphone consent and usage timestamps for the PowerShell executable. However, the evidence does not show audio capture, data collection, or exfiltration.
+- The `0x101000` access from `svchost.exe` to PowerShell is suspicious enough to validate, but the associated call trace references audio policy components (`AUDIOSRVPOLICYMANAGER.dll`, `audiosrv.dll`), which may explain the access in the context of capability monitoring.
+- Standard Windows processes and call traces account for the observed LSASS activity; this reduces, but does not eliminate, concern about credential access.
+- The service and scheduled-task events lack service names, actions, binaries, or configuration changes sufficient to classify them as persistence or remote service execution.
+- Recommended validation: obtain PowerShell command-line/script-block logs, parent service details for `svchost.exe` PID 7920, image signatures and hashes, and corroborating audio/privacy telemetry.
+
+## 7. Confidence
+
+- **Observed execution activity:** High confidence.
+- **Observed registry capability activity:** High confidence.
+- **Malicious PowerShell execution:** Medium-low confidence; execution is supported, but command content and intent are unavailable.
+- **Malicious registry modification or audio collection:** Low-to-medium confidence; the `Allow` setting and PowerShell-specific timestamps are confirmed, but unauthorized use is not demonstrated.
+- **Credential access:** Inconclusive, medium confidence.
+- **Persistence, privilege escalation, lateral movement, command and control, and account discovery:** Unsupported based on the collected evidence.
+
+Runtime seconds: 90.76
+
+Token usage totals:
+{'input_tokens': 160309, 'output_tokens': 7465, 'total_tokens': 167774}
+
+Estimated API cost:
+{'input_cost_usd': 0.20038625000000002, 'output_cost_usd': 0.07465000000000001, 'total_cost_usd': 0.27503625000000004}

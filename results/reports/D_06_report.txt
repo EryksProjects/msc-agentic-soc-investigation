@@ -1,0 +1,70 @@
+Dataset: D_06.json
+
+Completed tool order:
+['find_process_events', 'find_network_events', 'find_command_lines', 'find_powershell_events', 'find_service_task_events', 'get_users', 'find_registry_events', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'AD Web Services, LSASS, DNS, and successful machine-account logons were observed, but no explicit account-discovery command or activity was provided.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'Process and command-line activity included taskhostw.exe, TrustedInstaller.exe, TiWorker.exe, wsmprovhost.exe -Embedding, PowerShell activity, RuntimeBroker.exe, SearchProtocolHost.exe, and SearchFilterHost.exe.'}, 'Privilege Escalation': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'The supplied evidence does not show privilege changes, exploitation, elevated execution by a user, or other explicit privilege-escalation activity.'}, 'Persistence': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'Scheduled-task registry activity and a Microsoft NDIS Capture service configuration change were observed on WORKSTATION6, but the evidence does not establish malicious persistence.'}, 'Credential Access': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'LSASS activity was observed as an expected Windows infrastructure process, but no credential dumping, credential access, or suspicious LSASS access was provided.'}, 'Lateral Movement': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'wsmprovhost.exe -Embedding executed under pgustavo, and Kerberos events recorded pgustavo requesting a ticket for WORKSTATION6$; the initiating session and source were not provided.'}, 'Command and Control': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'Network activity consisted of DNS, Active Directory, system/SMB, svchost.exe, and Azure Network Watcher activity; no clear command-and-control indicator or suspicious remote endpoint was provided.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+No confirmed malicious activity or system compromise was identified. Observed activity is predominantly consistent with normal Windows infrastructure, servicing, search, and Azure Network Watcher operations. The primary item requiring validation is `wsmprovhost.exe -Embedding` executed under `pgustavo` on `WORKSTATION6`, accompanied by PowerShell logging and Kerberos activity. A `Microsoft NDIS Capture` service configuration event also warrants review, but neither finding independently establishes malicious behavior.
+
+## 2. Attack Technique(s)
+
+- **Execution — Supported:** Multiple processes executed on `WORKSTATION6`, including Windows servicing components, scheduled-task activity, PowerShell remoting host activity, RuntimeBroker, Search components, and communications components.
+- **PowerShell activity — Observed, not confirmed malicious:** PowerShell events occurred on `WORKSTATION5` and `WORKSTATION6`; Event ID 4103 was recorded for `pgustavo` on `WORKSTATION6`. No command content, encoding, or obfuscation was provided.
+- **Remote-management activity — Suspicious/inconclusive:** `wsmprovhost.exe -Embedding` under `pgustavo` is consistent with PowerShell remoting, but the initiating session and source were not collected.
+- **Packet capture/monitoring activity — Suspicious/inconclusive:** The `Microsoft NDIS Capture` service configuration changed on `WORKSTATION6`; the available evidence does not establish unauthorized capture or persistence.
+
+## 3. MITRE ATT&CK Mapping
+
+| Technique | Assessment | Evidence |
+|---|---|---|
+| **T1059.001 – Command and Scripting Interpreter: PowerShell** | Observed; malicious use unconfirmed | PowerShell events on both workstations and Event ID 4103 for `pgustavo`; no command content supplied. |
+| **T1021.006 – Remote Services: Windows Remote Management** | Inconclusive | `wsmprovhost.exe -Embedding` executed under `pgustavo`; source and session context unavailable. |
+| **T1053.005 – Scheduled Task/Job: Scheduled Task** | Inconclusive | `taskhostw.exe Install $(Arg0)` and Scheduled Task registry activity under `SYSTEM`; activity may be normal Windows task servicing. |
+| **T1040 – Network Sniffing** | Unsupported | `Microsoft NDIS Capture` configuration changed, but no packet capture, collection, or exfiltration evidence was provided. |
+
+## 4. Supporting Evidence
+
+- `WORKSTATION6`: `C:\Windows\System32\wsmprovhost.exe -Embedding` executed under `pgustavo` (event indices 657 and 693).
+- `WORKSTATION6`: PowerShell events 600, 400, 800, and 4103; Event 4103 is associated with `pgustavo`.
+- `MORDORDC`: `pgustavo` obtained a TGT-related Kerberos event and requested a service ticket for `WORKSTATION6$` (events 582 and 584).
+- `WORKSTATION6`: `Microsoft NDIS Capture` service event 7040 (event index 4214).
+- Normal infrastructure activity included DNS, AD Web Services, LSASS, `svchost.exe`, Windows servicing, Windows Search, and Azure Network Watcher.
+- No encoded or hidden PowerShell, suspicious executable path, credential dumping, privilege change, confirmed persistence, malicious network endpoint, or confirmed lateral movement was observed.
+
+## 5. Investigation Timeline
+
+- **Initial collection:** Normal DNS, AD Web Services, LSASS, `svchost.exe`, and Azure Network Watcher network activity was recorded.
+- **Windows servicing period:** `taskhostw.exe`, `TrustedInstaller.exe`, and `TiWorker.exe -Embedding` executed under system/service contexts on `WORKSTATION6`.
+- **PowerShell activity:** PowerShell operational events were recorded on `WORKSTATION5` and `WORKSTATION6`; module logging later associated activity with `pgustavo`.
+- **Remote-management indicator:** `wsmprovhost.exe -Embedding` executed on `WORKSTATION6` under `pgustavo`.
+- **Kerberos activity:** `pgustavo` requested a ticket for `WORKSTATION6$` from `MORDORDC`.
+- **Service change:** `Microsoft NDIS Capture` generated a service configuration-change event on `WORKSTATION6`.
+- **Throughout the dataset:** Machine-account logons and expected Windows networking, SMB, search, and communications activity were observed.
+
+## 6. Additional Findings
+
+- Successful machine-account logons by `MORDORDC$` and `WEC$` should be validated against expected domain-controller and Windows Event Collector operations.
+- Process-access events between `svchost.exe` instances were observed on `MORDORDC` and `WORKSTATION6`, with no supplied fields indicating malicious access.
+- DNS traffic from `MORDORDC` included a UDP query to `64.4.48.201:53`; the evidence does not identify this as malicious.
+- Localhost LDAP connections involving AD Web Services and LSASS, and SMB activity from `SYSTEM`, are consistent with Windows infrastructure operations.
+- Confirm the business justification, source host, initiating logon session, and commands associated with `pgustavo`’s remoting activity.
+- Review the configuration and owner of `Microsoft NDIS Capture`, and validate whether it is part of approved monitoring or troubleshooting.
+
+## 7. Confidence
+
+- **Confidence that the observed activity occurred:** High. Multiple process, PowerShell, Kerberos, service, registry, and network events corroborate the activity.
+- **Confidence that activity was malicious:** Low. The evidence contains suspicious items requiring validation but no direct proof of attack, compromise, credential access, privilege escalation, persistence, command-and-control, or lateral movement.
+- **Overall disposition:** **Inconclusive; monitor and validate**, with priority given to the `pgustavo` remoting session and the NDIS Capture service change.
+
+Runtime seconds: 73.45
+
+Token usage totals:
+{'input_tokens': 102749, 'output_tokens': 6597, 'total_tokens': 109346}
+
+Estimated API cost:
+{'input_cost_usd': 0.12843625, 'output_cost_usd': 0.06597, 'total_cost_usd': 0.19440625}

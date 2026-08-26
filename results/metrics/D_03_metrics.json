@@ -1,0 +1,61 @@
+{
+  "dataset": "D_03.json",
+  "runtime_seconds": 91.54681533412077,
+  "token_totals": {
+    "input_tokens": 217119,
+    "output_tokens": 7181,
+    "total_tokens": 224300
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.27139875,
+    "output_cost_usd": 0.07181,
+    "total_cost_usd": 0.34320875
+  },
+  "completed_tool_order": [
+    "find_powershell_events",
+    "find_network_events",
+    "find_command_lines",
+    "find_service_task_events",
+    "find_process_events",
+    "find_registry_events",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No account or user discovery commands, process behavior, or related events are present in evidence_memory."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "HR001.shire.com shows wscript.exe executing C:\\Windows\\system32\\autoupdate.vbs, which launches encoded PowerShell and cmd.exe; PowerShell also spawned conhost.exe. Execution used -noP, -sta, -w 1, and an encoded command."
+    },
+    "Privilege Escalation": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "Execution occurred under NT AUTHORITY\\SYSTEM in addition to user contexts, and svchost.exe accessed PowerShell with elevated process-access rights. The evidence does not show how privileges were obtained or establish an escalation event."
+    },
+    "Persistence": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "The script C:\\Windows\\system32\\autoupdate.vbs was executed, but services_tasks is empty and evidence_memory does not identify a scheduled task, service installation, startup entry, or other persistence mechanism."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "Multiple svchost.exe and wmiprvse.exe processes accessed lsass.exe with access values 0x1000 and 0x1400. The evidence does not identify credential dumping, credential material, or an associated malicious process."
+    },
+    "Lateral Movement": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "HFDC01.shire.com recorded machine-account network logons and SYSVOL access, while HR001.shire.com recorded a local logon event. The evidence does not establish remote execution, remote administration, or movement from one host to another."
+    },
+    "Command and Control": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "PowerShell activity used encoded commands, hidden windows, no-profile execution, randomized task URI selection, sleep intervals, custom headers, AES encryption, random IV generation, MAC validation, packet cleanup, and outbound web activity through System.Net.WebClient. Network-related events were logged, but contacted destinations are not provided."
+    }
+  }
+}

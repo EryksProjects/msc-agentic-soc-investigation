@@ -1,0 +1,76 @@
+Dataset: D_08.json
+
+Completed tool order:
+['find_powershell_events', 'find_registry_events', 'find_process_events', 'find_service_task_events', 'find_network_events', 'find_command_lines', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'No account-discovery commands, queries, or related events are present in the evidence.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'PowerShell executed under SYSTEM on WORKSTATION5, including hidden non-interactive PowerShell with encoded content retrieved from HKLM\\Software\\Microsoft\\Network\\debug; schtasks.exe and shutdown.exe were also executed.'}, 'Privilege Escalation': {'status': 'Supported', 'confidence': 'Medium', 'supporting_evidence': 'The MordorElevated scheduled task was created in association with pgustavo and configured with /RU system to run as SYSTEM at logon; SYSTEM PowerShell activity was observed on WORKSTATION5.'}, 'Persistence': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'MordorElevated was created as an ONLOGON scheduled task configured to run as SYSTEM, with task-cache registry entries recorded for the task.'}, 'Credential Access': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'lsass.exe interacted with svchost.exe and privileged access events were recorded under the workstation machine account, but no direct credential-access activity is established.'}, 'Lateral Movement': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'Kerberos authentication and service-ticket events involving pgustavo and WORKSTATION5$ were recorded on MORDORDC, but the evidence does not establish lateral movement.'}, 'Command and Control': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'Network activity is attributed to svchost.exe and Windows Azure Guest Agent processes; no malicious or command-and-control connection is established.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+On `WORKSTATION5.theshire.local`, `pgustavo` was associated with creation of a scheduled task named `MordorElevated`. The task was configured to run as `SYSTEM` at logon and launch hidden, non-interactive PowerShell that decodes and executes content stored in `HKLM\Software\Microsoft\Network\debug`.
+
+This execution and persistence pattern is highly suspicious and consistent with attacker tradecraft. The evidence confirms the activity occurred, but does not independently establish the payload’s intent or confirm broader system compromise.
+
+## 2. Attack Technique(s)
+
+- **PowerShell execution:** PowerShell ran under `SYSTEM`, including hidden and non-interactive execution.
+- **Scheduled-task persistence:** `MordorElevated` was created with `/SC ONLOGON` and `/RU system`.
+- **Obfuscated execution:** PowerShell used Base64-encoded content and `IEX` to execute a decoded payload.
+- **Registry-based payload storage:** The encoded content was retrieved from `HKLM\Software\Microsoft\Network\debug`.
+- **System restart:** `shutdown.exe /r` was executed under `SYSTEM`.
+
+## 3. MITRE ATT&CK Mapping
+
+- **T1059.001 – Command and Scripting Interpreter: PowerShell:** Supported by PowerShell execution under `SYSTEM`, including encoded and hidden commands.
+- **T1053.005 – Scheduled Task/Job: Scheduled Task:** Supported by creation of `\MordorElevated` with an `ONLOGON` trigger and `SYSTEM` execution context.
+- **T1027 – Obfuscated Files or Information:** Supported by Base64-encoded PowerShell and registry-stored encoded content.
+- **T1112 – Modify Registry:** Supported by modification of `HKLM\Software\Microsoft\Network\debug` and scheduled-task cache registry entries. The malicious purpose of the registry modification is not independently confirmed.
+
+Privilege escalation, credential access, lateral movement, and command-and-control techniques are not established by the collected evidence.
+
+## 4. Supporting Evidence
+
+- `schtasks.exe /Create /F /RU system /SC ONLOGON /TN MordorElevated` executed on `WORKSTATION5` (`event_index` 101, 174).
+- The task launched:  
+  `powershell.exe -NonI -W hidden -c "IEX(...Base64... (gp HKLM:\Software\Microsoft\Network debug).debug)"`
+- The task was recorded as created under `pgustavo` (`event_index` 181) and executed/registered under `SYSTEM` (`event_index` 111).
+- Task-cache entries for `MordorElevated` were written under:
+  - `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\MordorElevated`
+  - Task ID `{B0B74E52-DBE7-4DCB-8D67-48005276051C}`
+- The registry value `HKLM\SOFTWARE\Microsoft\Network\debug` contained Base64-encoded PowerShell content (`event_index` 98).
+- A parent PowerShell process used `-noP -sta -w 1 -enc`, indicating additional encoded execution.
+- `shutdown.exe /r` executed on `WORKSTATION5` under `SYSTEM`.
+
+## 5. Investigation Timeline
+
+- **Initial activity:** PowerShell activity was observed on `WORKSTATION5`, including activity associated with `pgustavo`.
+- **Payload staging:** Encoded content was written to `HKLM\Software\Microsoft\Network\debug`.
+- **Task creation:** `schtasks.exe` created `MordorElevated` to run PowerShell at logon as `SYSTEM`.
+- **Task registration:** Task-cache registry entries were created for `MordorElevated`.
+- **Execution context:** Hidden, non-interactive PowerShell executed under `SYSTEM`.
+- **Restart:** `shutdown.exe /r` was executed on `WORKSTATION5`.
+- **Related host activity:** SYSTEM PowerShell logging was also observed on `MORDORDC`; no direct malicious action on that host was established.
+
+## 6. Additional Findings
+
+- Windows Defender, Windows Update, Office, service-host, and Azure Guest Agent activity was observed. These events appear broadly consistent with normal system operations and do not explain the `MordorElevated` process chain.
+- `lsass.exe` interacted with `svchost.exe`, and privileged access events occurred under the workstation machine account. No direct credential-access activity was confirmed.
+- Kerberos authentication and service-ticket events involving `pgustavo` and `WORKSTATION5$` were recorded on `MORDORDC`, but they do not establish lateral movement.
+- Network events were attributed to `svchost.exe` and Azure Guest Agent processes. No malicious external connection or command-and-control channel was identified.
+- Account discovery activity was unsupported by the evidence.
+
+## 7. Confidence
+
+- **Observed activity occurred:** **High confidence** — directly supported by process, PowerShell, scheduled-task, registry, and shutdown events.
+- **Activity is suspicious/malicious in nature:** **High confidence** — the combination of SYSTEM execution, logon-triggered persistence, hidden PowerShell, registry-stored payloads, and Base64 obfuscation is strongly inconsistent with routine administrative activity.
+- **Payload functionality or broader compromise:** **Inconclusive** — the decoded payload was not fully recovered or characterized, and no direct evidence established credential theft, lateral movement, command-and-control, or additional host compromise.
+
+Runtime seconds: 83.57
+
+Token usage totals:
+{'input_tokens': 134919, 'output_tokens': 6827, 'total_tokens': 141746}
+
+Estimated API cost:
+{'input_cost_usd': 0.16864875000000001, 'output_cost_usd': 0.06827, 'total_cost_usd': 0.23691875}

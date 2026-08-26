@@ -1,0 +1,61 @@
+{
+  "dataset": "D_01.json",
+  "runtime_seconds": 73.7120466248598,
+  "token_totals": {
+    "input_tokens": 164470,
+    "output_tokens": 6600,
+    "total_tokens": 171070
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.2055875,
+    "output_cost_usd": 0.066,
+    "total_cost_usd": 0.2715875
+  },
+  "completed_tool_order": [
+    "find_powershell_events",
+    "find_process_events",
+    "find_command_lines",
+    "find_network_events",
+    "find_registry_events",
+    "find_service_task_events",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "On WORKSTATION5, SYSTEM executed \"C:\\windows\\system32\\net.exe\" user, with PowerShell spawning net.exe and net1.exe. The evidence identifies this as local user-account enumeration or management activity."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "Encoded PowerShell execution using \"-noP -sta -w 1 -enc\" spawned net.exe user, which in turn spawned net1.exe. PowerShell script/module logging was also recorded for pgustavo."
+    },
+    "Privilege Escalation": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "Activity occurred under SYSTEM and included process-access events with GrantedAccess 0x1fffff, but the evidence does not show an escalation event, exploit, privilege change, or unauthorized elevation."
+    },
+    "Persistence": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No services or scheduled tasks were provided, and the registry activity consists of Windows, telemetry, time-service, Office, and other system-related paths. No persistence mechanism or modification is identified."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "WORKSTATION6 shows LSASS interactions and connections involving SAMR and LSARPC, including machine-account access to MORDORDC over IPC$. The evidence states these interactions may be legitimate and provides no explicit credential dumping or credential theft."
+    },
+    "Lateral Movement": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "WORKSTATION6$ authenticated to MORDORDC and accessed IPC$ resources named samr and lsarpc from 172.18.39.6. However, the evidence shows no remote execution, administration, service creation, or confirmed unauthorized cross-host action."
+    },
+    "Command and Control": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "The supplied evidence contains no confirmed external communication, command-and-control channel, beaconing, or malicious network destination. Recorded network activity is associated with local or internal Windows authentication and service-related communications."
+    }
+  }
+}

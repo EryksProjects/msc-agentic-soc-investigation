@@ -1,0 +1,61 @@
+{
+  "dataset": "D_06.json",
+  "runtime_seconds": 73.45325816608965,
+  "token_totals": {
+    "input_tokens": 102749,
+    "output_tokens": 6597,
+    "total_tokens": 109346
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.12843625,
+    "output_cost_usd": 0.06597,
+    "total_cost_usd": 0.19440625
+  },
+  "completed_tool_order": [
+    "find_process_events",
+    "find_network_events",
+    "find_command_lines",
+    "find_powershell_events",
+    "find_service_task_events",
+    "get_users",
+    "find_registry_events",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "AD Web Services, LSASS, DNS, and successful machine-account logons were observed, but no explicit account-discovery command or activity was provided."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "Process and command-line activity included taskhostw.exe, TrustedInstaller.exe, TiWorker.exe, wsmprovhost.exe -Embedding, PowerShell activity, RuntimeBroker.exe, SearchProtocolHost.exe, and SearchFilterHost.exe."
+    },
+    "Privilege Escalation": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "The supplied evidence does not show privilege changes, exploitation, elevated execution by a user, or other explicit privilege-escalation activity."
+    },
+    "Persistence": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "Scheduled-task registry activity and a Microsoft NDIS Capture service configuration change were observed on WORKSTATION6, but the evidence does not establish malicious persistence."
+    },
+    "Credential Access": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "LSASS activity was observed as an expected Windows infrastructure process, but no credential dumping, credential access, or suspicious LSASS access was provided."
+    },
+    "Lateral Movement": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "wsmprovhost.exe -Embedding executed under pgustavo, and Kerberos events recorded pgustavo requesting a ticket for WORKSTATION6$; the initiating session and source were not provided."
+    },
+    "Command and Control": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "Network activity consisted of DNS, Active Directory, system/SMB, svchost.exe, and Azure Network Watcher activity; no clear command-and-control indicator or suspicious remote endpoint was provided."
+    }
+  }
+}

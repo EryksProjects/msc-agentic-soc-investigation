@@ -1,0 +1,61 @@
+{
+  "dataset": "D_08.json",
+  "runtime_seconds": 83.57483658299316,
+  "token_totals": {
+    "input_tokens": 134919,
+    "output_tokens": 6827,
+    "total_tokens": 141746
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.16864875000000001,
+    "output_cost_usd": 0.06827,
+    "total_cost_usd": 0.23691875
+  },
+  "completed_tool_order": [
+    "find_powershell_events",
+    "find_registry_events",
+    "find_process_events",
+    "find_service_task_events",
+    "find_network_events",
+    "find_command_lines",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Unsupported",
+      "confidence": "High",
+      "supporting_evidence": "No account-discovery commands, queries, or related events are present in the evidence."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "PowerShell executed under SYSTEM on WORKSTATION5, including hidden non-interactive PowerShell with encoded content retrieved from HKLM\\Software\\Microsoft\\Network\\debug; schtasks.exe and shutdown.exe were also executed."
+    },
+    "Privilege Escalation": {
+      "status": "Supported",
+      "confidence": "Medium",
+      "supporting_evidence": "The MordorElevated scheduled task was created in association with pgustavo and configured with /RU system to run as SYSTEM at logon; SYSTEM PowerShell activity was observed on WORKSTATION5."
+    },
+    "Persistence": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "MordorElevated was created as an ONLOGON scheduled task configured to run as SYSTEM, with task-cache registry entries recorded for the task."
+    },
+    "Credential Access": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "lsass.exe interacted with svchost.exe and privileged access events were recorded under the workstation machine account, but no direct credential-access activity is established."
+    },
+    "Lateral Movement": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "Kerberos authentication and service-ticket events involving pgustavo and WORKSTATION5$ were recorded on MORDORDC, but the evidence does not establish lateral movement."
+    },
+    "Command and Control": {
+      "status": "Unsupported",
+      "confidence": "Medium",
+      "supporting_evidence": "Network activity is attributed to svchost.exe and Windows Azure Guest Agent processes; no malicious or command-and-control connection is established."
+    }
+  }
+}

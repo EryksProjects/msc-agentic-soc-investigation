@@ -1,0 +1,61 @@
+{
+  "dataset": "D_09.json",
+  "runtime_seconds": 84.21697233291343,
+  "token_totals": {
+    "input_tokens": 104198,
+    "output_tokens": 7439,
+    "total_tokens": 111637
+  },
+  "estimated_cost": {
+    "input_cost_usd": 0.1302475,
+    "output_cost_usd": 0.07439,
+    "total_cost_usd": 0.20463749999999997
+  },
+  "completed_tool_order": [
+    "find_process_events",
+    "find_command_lines",
+    "find_service_task_events",
+    "find_registry_events",
+    "find_powershell_events",
+    "find_network_events",
+    "get_users",
+    "get_hosts"
+  ],
+  "hypotheses": {
+    "Account Discovery": {
+      "status": "Unsupported",
+      "confidence": "Low",
+      "supporting_evidence": "No account-discovery commands or activity are provided. The evidence only identifies the APT-Simulator, LocalSystem, and other existing user or service contexts."
+    },
+    "Execution": {
+      "status": "Supported",
+      "confidence": "High",
+      "supporting_evidence": "cmd.exe executed PING.EXE, 7z.exe, and C:\\TMP\\CreateNamedPipe.exe. CreateNamedPipe.exe was extracted from an encrypted archive and executed multiple times."
+    },
+    "Privilege Escalation": {
+      "status": "Supported",
+      "confidence": "Medium",
+      "supporting_evidence": "The APT-Simulator account created and started service tbbd05, which was recorded under LocalSystem and associated with NT AUTHORITY\\SYSTEM activity. The service redirected output to the named pipe \\\\.\\pipe\\334485."
+    },
+    "Persistence": {
+      "status": "Inconclusive",
+      "confidence": "Medium",
+      "supporting_evidence": "A service named tbbd05 was created and started, which could provide a persistence mechanism, but the evidence also shows the service was stopped and does not establish continued or reboot-persistent execution."
+    },
+    "Credential Access": {
+      "status": "Unsupported",
+      "confidence": "Low",
+      "supporting_evidence": "No credential-access commands, credential files, authentication data, or credential-related process activity are provided."
+    },
+    "Lateral Movement": {
+      "status": "Unsupported",
+      "confidence": "Low",
+      "supporting_evidence": "The network evidence shows local or host-associated connections, including loopback, link-local, and 192.168.2.5 addresses, but does not show movement to another host or remote execution."
+    },
+    "Command and Control": {
+      "status": "Inconclusive",
+      "confidence": "Low",
+      "supporting_evidence": "curl.exe from the APT-Simulator Documents directory generated network activity, but no destination details or evidence of an external command-and-control channel are provided. Named-pipe activity demonstrates local IPC without establishing command and control."
+    }
+  }
+}

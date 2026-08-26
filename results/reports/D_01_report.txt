@@ -1,0 +1,82 @@
+Dataset: D_01.json
+
+Completed tool order:
+['find_powershell_events', 'find_process_events', 'find_command_lines', 'find_network_events', 'find_registry_events', 'find_service_task_events', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'On WORKSTATION5, SYSTEM executed "C:\\windows\\system32\\net.exe" user, with PowerShell spawning net.exe and net1.exe. The evidence identifies this as local user-account enumeration or management activity.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'Encoded PowerShell execution using "-noP -sta -w 1 -enc" spawned net.exe user, which in turn spawned net1.exe. PowerShell script/module logging was also recorded for pgustavo.'}, 'Privilege Escalation': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'Activity occurred under SYSTEM and included process-access events with GrantedAccess 0x1fffff, but the evidence does not show an escalation event, exploit, privilege change, or unauthorized elevation.'}, 'Persistence': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'No services or scheduled tasks were provided, and the registry activity consists of Windows, telemetry, time-service, Office, and other system-related paths. No persistence mechanism or modification is identified.'}, 'Credential Access': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'WORKSTATION6 shows LSASS interactions and connections involving SAMR and LSARPC, including machine-account access to MORDORDC over IPC$. The evidence states these interactions may be legitimate and provides no explicit credential dumping or credential theft.'}, 'Lateral Movement': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'WORKSTATION6$ authenticated to MORDORDC and accessed IPC$ resources named samr and lsarpc from 172.18.39.6. However, the evidence shows no remote execution, administration, service creation, or confirmed unauthorized cross-host action.'}, 'Command and Control': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'The supplied evidence contains no confirmed external communication, command-and-control channel, beaconing, or malicious network destination. Recorded network activity is associated with local or internal Windows authentication and service-related communications.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+Observed suspicious execution on **WORKSTATION5.theshire.local**: an encoded, hidden PowerShell process running as **SYSTEM** launched `net.exe user`, which spawned `net1.exe`. This supports **local account discovery** and suspicious script execution, but does not confirm compromise or malicious intent.
+
+Separate activity on **WORKSTATION6.theshire.local** involved native Windows services, LSASS, WMI, SAMR, and LSARPC communications with **MORDORDC.theshire.local**. The evidence is consistent with Windows system operations; credential theft and lateral movement are not confirmed.
+
+## 2. Attack Technique(s)
+
+- **Primary—Account Discovery:** `net.exe user` and `net1 user` enumerated local accounts on WORKSTATION5.
+- **Suspicious PowerShell Execution:** PowerShell used `-noP -sta -w 1 -enc` and ran under SYSTEM. Encoding and hidden execution are suspicious tradecraft indicators, but the decoded script and intent were not provided.
+- **Process Injection or Credential Access:** Not established. High-access process events, including `0x1fffff`, show process access but no confirmed injection or credential dumping.
+- **Remote or Lateral Activity:** Inconclusive. WORKSTATION6$ accessed IPC$ `samr` and `lsarpc` on MORDORDC, but no remote execution, service creation, or unauthorized administration was observed.
+
+## 3. MITRE ATT&CK Mapping
+
+- **T1087.001 – Account Discovery: Local Account**  
+  Supported by `net.exe user` execution on WORKSTATION5.
+- **T1059.001 – Command and Scripting Interpreter: PowerShell**  
+  Supported by encoded PowerShell execution spawning `net.exe`.
+- **T1027 – Obfuscated/Compressed Files and Information**  
+  Encoded PowerShell command line was observed; malicious use is not confirmed.
+- **T1046 – Network Service Scanning:** Not supported. The evidence shows SAMR/LSARPC access, not network scanning.
+- **T1003 – OS Credential Dumping:** Not supported. LSASS interactions were associated with native Windows components, with no dumping tool or credential extraction evidence.
+
+## 4. Supporting Evidence
+
+- **WORKSTATION5 / SYSTEM**
+  - PowerShell spawned `C:\Windows\System32\net.exe user`.
+  - `net.exe` spawned `C:\Windows\System32\net1.exe`.
+  - Parent PowerShell used `-noP -sta -w 1 -enc`.
+  - PowerShell script/module logging event 4103 was associated with **pgustavo**.
+  - `net.exe`, `net1.exe`, `csrss.exe`, and `conhost.exe` generated high-access process events, including `GrantedAccess: 0x1fffff`.
+
+- **WORKSTATION6 / MORDORDC**
+  - LSASS, `svchost.exe`, `wmiprvse.exe`, and `services.exe` accessed one another using Windows security, RPC, WMI, and SAM-related call traces.
+  - WORKSTATION6$ authenticated to MORDORDC and accessed IPC$ resources `samr` and `lsarpc` from `172.18.39.6`.
+  - No explicit malicious payload, credential dump, persistence mechanism, or unauthorized modification was identified.
+
+## 5. Investigation Timeline
+
+- **WORKSTATION5:** Encoded PowerShell executed as SYSTEM and launched `net.exe user`.
+- **WORKSTATION5:** `net.exe` launched `net1.exe`; related process-access events were recorded.
+- **WORKSTATION5:** PowerShell logging was recorded for user `pgustavo`.
+- **2020-09-21 19:26:26:** MORDORDC recorded LSASS network activity from `172.18.38.6`.
+- **2020-09-21 19:27:02:** WORKSTATION6$ authenticated to MORDORDC from `172.18.39.6` and accessed IPC$ `samr` and `lsarpc`.
+- **WORKSTATION6:** Native WMI, LSASS, service, and Software Protection activity was observed.
+
+## 6. Additional Findings
+
+- No services or scheduled tasks were provided; persistence is **unsupported**.
+- No privilege-escalation event, exploit, privilege change, or unauthorized elevation was observed.
+- WORKSTATION6 activity may be legitimate Windows service behavior, but the machine-account SAMR/LSARPC access should be correlated with administrative activity and expected system management workflows.
+- The full decoded PowerShell content, initiating process, script source, and user context should be reviewed to determine whether the WORKSTATION5 activity was authorized.
+- Registry activity was limited to Windows telemetry, time synchronization, certificate policy, Internet Settings, and Office-related paths; it does not identify persistence.
+
+## 7. Confidence
+
+- **Observed activity occurred:** **High**  
+  Direct process, command-line, PowerShell, authentication, IPC$, and process-access telemetry supports the findings.
+- **Account discovery occurred:** **High**  
+  `net.exe user` and `net1 user` were executed on WORKSTATION5.
+- **PowerShell execution occurred:** **High**  
+  Encoded PowerShell launched the discovery command.
+- **Malicious intent:** **Low to Moderate / Inconclusive**  
+  Encoded hidden PowerShell running as SYSTEM is suspicious, but no malicious payload, unauthorized change, credential theft, persistence, command-and-control, or confirmed lateral movement was identified.
+
+Runtime seconds: 73.71
+
+Token usage totals:
+{'input_tokens': 164470, 'output_tokens': 6600, 'total_tokens': 171070}
+
+Estimated API cost:
+{'input_cost_usd': 0.2055875, 'output_cost_usd': 0.066, 'total_cost_usd': 0.2715875}

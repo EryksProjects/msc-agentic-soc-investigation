@@ -1,0 +1,84 @@
+Dataset: D_05.json
+
+Completed tool order:
+['find_powershell_events', 'find_process_events', 'find_command_lines', 'find_registry_events', 'find_network_events', 'find_service_task_events', 'get_users', 'get_hosts']
+
+Hypotheses:
+{'Account Discovery': {'status': 'Inconclusive', 'confidence': 'Low', 'supporting_evidence': 'whoami.exe was executed, indicating runtime identity or privilege discovery, but no account enumeration is shown.'}, 'Execution': {'status': 'Supported', 'confidence': 'High', 'supporting_evidence': 'WScript.exe executed C:\\Users\\pgustavo\\Desktop\\launcher.vbs, which spawned PowerShell with an encoded command, hidden window, and no-profile options.'}, 'Privilege Escalation': {'status': 'Inconclusive', 'confidence': 'Medium', 'supporting_evidence': 'The activity ran under SYSTEM and invoked whoami.exe, but the evidence does not show how SYSTEM access was obtained or that privilege escalation occurred.'}, 'Persistence': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'No services, scheduled tasks, or other persistence mechanisms are listed; the registry activity concerns VBS associations, Explorer history, and UserAssist data.'}, 'Credential Access': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'LSASS generated local network activity on MORDORDC.theshire.local, but no credential reading, dumping, or access to credential stores is shown.'}, 'Lateral Movement': {'status': 'Unsupported', 'confidence': 'Medium', 'supporting_evidence': 'A successful MORDORDC$ machine-account logon is present, but no remote execution, remote access, or movement from one host to another is shown.'}, 'Command and Control': {'status': 'Unsupported', 'confidence': 'High', 'supporting_evidence': 'The network events are attributed to the Azure Guest Agent, AD Web Services, LSASS, svchost.exe, Windows Defender, and DNS; no suspicious external communication or control channel is shown.'}}
+
+Final SOC report:
+## 1. Attack Summary
+
+Suspicious script-based execution was observed on `WORKSTATION5.theshire.local`, associated with `pgustavo` and running under `SYSTEM`. `WScript.exe` launched `C:\Users\pgustavo\Desktop\launcher.vbs`, which spawned hidden, encoded PowerShell. The PowerShell script used reflection to access `cachedGroupPolicySettings` and referenced `ScriptBlockLogging`, consistent with defense evasion.
+
+The execution chain is confirmed; malicious intent is strongly suspected but not conclusively established from the collected evidence. No direct evidence confirms persistence, credential access, lateral movement, command and control, or compromise of other hosts.
+
+## 2. Attack Technique(s)
+
+- **Script execution:** VBScript launched through `WScript.exe`.
+- **Obfuscated execution:** PowerShell used a Base64-encoded command with `-enc`.
+- **Hidden execution:** PowerShell used `-w 1`, suppressing or minimizing its window.
+- **PowerShell execution:** PowerShell ran with `-noP` and `-sta`.
+- **Defense evasion:** Reflection targeted PowerShell’s `cachedGroupPolicySettings` and `ScriptBlockLogging` configuration.
+- **Discovery:** `whoami.exe` was executed to identify the runtime security context.
+- **Unusual process chain:** `Explorer.exe` → `WScript.exe` → encoded PowerShell → `conhost.exe` and `whoami.exe`.
+
+## 3. MITRE ATT&CK Mapping
+
+- **T1059.001 – Command and Scripting Interpreter: PowerShell:** Encoded PowerShell executed under `SYSTEM`.
+- **T1059.005 – Command and Scripting Interpreter: Visual Basic:** `WScript.exe` executed `launcher.vbs`.
+- **T1027 – Obfuscated/Compressed Files and Information:** PowerShell payload was Base64 encoded.
+- **T1562.001 – Impair Defenses: Disable or Modify Tools:** Script accessed PowerShell logging settings, consistent with an attempted logging bypass. The evidence does not confirm that logging was successfully disabled.
+- **T id T1033 – System Owner/User Discovery:** `whoami.exe` was executed.  
+  *(ATT&CK technique: T1033 – System Owner/User Discovery.)*
+
+## 4. Supporting Evidence
+
+- Host: `WORKSTATION5.theshire.local`.
+- Associated users: `pgustavo` and `SYSTEM`.
+- Event index 73: `WScript.exe` launched `C:\Users\pgustavo\Desktop\launcher.vbs` from `Explorer.exe`.
+- Event index 259: PowerShell executed with `-noP -sta -w 1 -enc`.
+- Event index 289: PowerShell spawned `conhost.exe 0xffffffff -ForceV1`.
+- Event index 918: Script Block Logging captured reflection-based access to `System.Management.Automation.Utils.cachedGroupPolicySettings` and `ScriptBlockLogging`.
+- Event index 1820: PowerShell spawned `whoami.exe`.
+- PowerShell telemetry included Script Block Logging (4104), module logging (4103), and process creation events.
+- Registry activity recorded VBS file associations, Explorer history, and UserAssist entries; no persistence mechanism was identified.
+
+## 5. Investigation Timeline
+
+1. `Explorer.exe` initiated `WScript.exe` with `C:\Users\pgustavo\Desktop\launcher.vbs` (event index 73).
+2. The VBScript launched PowerShell with hidden-window, no-profile, and encoded-command options (event index 259).
+3. PowerShell spawned `conhost.exe` using `-ForceV1` (event index 289).
+4. Script Block Logging recorded reflective access to PowerShell policy and logging settings (event index 918).
+5. PowerShell executed `whoami.exe` for runtime identity discovery (event index 1820).
+6. WMI provider activity was observed through `wmiprvse.exe -secured -Embedding`; the evidence does not establish that it was part of the suspicious chain.
+7. Network events on the reviewed hosts were attributed to Azure Guest Agent, AD Web Services, LSASS, `svchost.exe`, Windows Defender, and DNS; no suspicious external connection was identified.
+
+## 6. Additional Findings
+
+- Execution under `SYSTEM` is a significant risk factor, but the evidence does not show how that context was obtained; privilege escalation is therefore unconfirmed.
+- `WORKSTATION6.theshire.local` and `MORDORDC.theshire.local` showed primarily system-service activity unrelated to the confirmed PowerShell process chain.
+- AD Web Services and LSASS generated local LDAP activity on `MORDORDC`; this is not evidence of credential dumping or credential access.
+- A successful `MORDORDC$` machine-account logon was recorded, but no remote execution or host-to-host movement was shown.
+- No services, scheduled tasks, or other persistence mechanisms were listed.
+- No suspicious command-and-control traffic or anomalous executable path was identified.
+- The Base64 payload and `launcher.vbs` should be preserved and decoded/reviewed to determine intent and any subsequent actions.
+
+## 7. Confidence
+
+- **Observed execution occurred:** **High confidence** — supported by the WScript-to-PowerShell process chain, command lines, process events, and PowerShell telemetry.
+- **Defense-evasion behavior occurred:** **High confidence** — the script explicitly accessed PowerShell logging configuration through reflection.
+- **Malicious intent:** **Medium–High confidence** — encoded hidden PowerShell, `SYSTEM` execution, a Desktop VBScript launcher, logging-related reflection, and `whoami.exe` are collectively suspicious; the full payload and launcher content are not available.
+- **Privilege escalation:** **Inconclusive, Medium confidence** — `SYSTEM` execution is confirmed, but escalation is not demonstrated.
+- **Persistence:** **Unsupported, Medium confidence**.
+- **Credential access:** **Unsupported, High confidence**.
+- **Lateral movement:** **Unsupported, Medium confidence**.
+- **Command and control:** **Unsupported, High confidence**.
+
+Runtime seconds: 70.86
+
+Token usage totals:
+{'input_tokens': 118892, 'output_tokens': 6583, 'total_tokens': 125475}
+
+Estimated API cost:
+{'input_cost_usd': 0.148615, 'output_cost_usd': 0.06583, 'total_cost_usd': 0.214445}
